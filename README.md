@@ -17,7 +17,16 @@
 ### Installation
 1. Clone the repository:
    ```bash
-   cd EPL-Sports-betting-2026
+   cd demo-sports
    npm install
    npm run dev
    ```
+
+
+### Issues Preview for The Home Assignment 👇
+
+### Bet Counts Issues
+![Bet Counts Issues](./bet%20counts-issues.png)
+
+### Blank Issues Prediction
+![Blank Issues Prediction](./blank%20issues%20-prediction.png)
