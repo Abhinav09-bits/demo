@@ -4,7 +4,6 @@ import BetsService from '../services/bets-service';
 import PlaceBetsForm from '../components/PlaceBets/place-bets-form';
 import Loading from '../components/common/loading';
 
-
 const ErrorMessagesToRender = [
     'There is no active round currently, please come back again later!',
     'Sorry, we are no longer accepting bets for this round!'
@@ -15,28 +14,44 @@ class PlaceBets extends Component {
 
     constructor(props) {
         super(props);
-
         this.state = {
             fixture: null,
             isDataFetched: false,
             shouldRenderError: false,
             hasError: false,
-            error: ''
+            error: '',
+            totalBets: 0  // ✅ ADDED
         }
     }
 
     showError = () => {
-        const {error} = this.state;        
-        if(error) {
-            toast.error(error);            
+        const { error } = this.state;
+        if (error) {
+            toast.error(error);
         }
     }
 
-    async componentWillMount() {      
-
+    // ✅ ADDED — called after every successful bet submission
+    handleBetPlaced = async () => {
         try {
             let response = await PlaceBets.BetsService.getActiveRound();
+            if (response.success) {
+                this.setState((prevState) => ({
+                    totalBets: prevState.totalBets + 1
+                }));
+                // notify parent/dashboard if callback exists
+                if (this.props.onBetPlaced) {
+                    this.props.onBetPlaced();
+                }
+            }
+        } catch (err) {
+            console.error('Failed to refresh bet count:', err);
+        }
+    }
 
+    async componentWillMount() {
+        try {
+            let response = await PlaceBets.BetsService.getActiveRound();
             if (ErrorMessagesToRender.includes(response.message)) {
                 this.setState({
                     hasError: true,
@@ -46,19 +61,16 @@ class PlaceBets extends Component {
                 })
                 return;
             }
-
             if (!response.success) {
                 throw new Error(response.message);
             }
-
             //Demo purposes only
-            setTimeout(() => {                
+            setTimeout(() => {
                 this.setState({
                     fixture: response.data,
                     isDataFetched: true
                 })
-            }, 700);            
-            
+            }, 700);
         } catch (err) {
             this.setState({
                 hasError: true,
@@ -73,16 +85,14 @@ class PlaceBets extends Component {
         const { isDataFetched, fixture, hasError, error } = this.state
 
         if (!isDataFetched) {
-            return (
-                <Loading />
-            );
+            return <Loading />;
         }
 
         if (hasError) {
             return (
                 <div className="container">
                     <div className="col-sm-offset-1 col-sm-10">
-                        <br/>
+                        <br />
                         <h3>{error}</h3>
                     </div>
                 </div>
@@ -92,6 +102,7 @@ class PlaceBets extends Component {
         return (
             <PlaceBetsForm
                 fixture={fixture}
+                onBetPlaced={this.handleBetPlaced}  // ✅ ADDED
             />
         );
     }

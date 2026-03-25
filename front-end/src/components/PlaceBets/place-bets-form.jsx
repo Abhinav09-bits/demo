@@ -62,9 +62,14 @@ class PlaceBetsForm extends Component {
             }
 
             this.showSuccess(SuccessMsg);
+            window.dispatchEvent(new Event('betPlaced'));
+          
+            if (this.props.onBetPlaced) {
+                this.props.onBetPlaced();
+            }
 
         } catch (err) {
-            this.showError(err.message)
+            this.showError(err.message);
         }
     }
 
@@ -89,7 +94,7 @@ class PlaceBetsForm extends Component {
                 games[gameNum].gameId = value
             }
 
-            //set sign
+           
             for (let game of Object.values(games)) {
                 let homeGoals = Number(game.homeTeamGoals);
                 let awayGoals = Number(game.awayTeamGoals);

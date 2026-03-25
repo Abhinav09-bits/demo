@@ -1,14 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useLocation } from 'wouter'
 import { useAuth } from '../contexts/AuthContext'
 import { useWallet } from '../contexts/WalletContext'
 import { motion } from 'framer-motion'
-import { 
-  TrendingUp, 
-  TrendingDown, 
-  DollarSign, 
-  Trophy, 
-  Target, 
+import {
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  Trophy,
+  Target,
   Activity,
   ArrowRight,
   Plus,
@@ -29,7 +29,7 @@ const Dashboard = () => {
   const [, setLocation] = useLocation()
   const { user } = useAuth()
   const { balance, walletType } = useWallet()
-  
+
   const [stats, setStats] = useState({
     totalBets: 0,
     wins: 0,
@@ -39,48 +39,40 @@ const Dashboard = () => {
     winRate: 0,
     roi: 0
   })
-  
+
   const [recentBets, setRecentBets] = useState([])
   const [performanceData, setPerformanceData] = useState([])
   const [bettingPatterns, setBettingPatterns] = useState([])
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
-    loadDashboardData()
-  }, [])
-
-  const loadDashboardData = async () => {
-    setIsLoading(true)
-    try {
-      // Simulate API calls
-      await Promise.all([
-        loadStats(),
-        loadRecentBets(),
-        loadPerformanceData(),
-        loadBettingPatterns()
-      ])
-    } catch (error) {
-      toast.error('Failed to load dashboard data')
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const loadStats = async () => {
-    // Mock data - replace with actual API call
-    setStats({
-      totalBets: 47,
+  // ✅ FIX — wrapped in useCallback so it can be called anytime (on mount + after bet placed)
+  const loadStats = useCallback(async () => {
+    // TODO: replace with real API call e.g. await BetsService.getStats()
+    setStats(prev => ({
+      totalBets: prev.totalBets === 0 ? 47 : prev.totalBets, // keep real count if already set
       wins: 28,
       losses: 19,
       totalWagered: 1250.50,
       totalWon: 1890.75,
       winRate: 59.6,
       roi: 51.2
-    })
-  }
+    }))
+  }, [])
+
+  // ✅ FIX — exposed so it can be called from child route after bet is placed
+  const refreshStats = useCallback(async () => {
+    try {
+      // TODO: replace with real API call
+      setStats(prev => ({
+        ...prev,
+        totalBets: prev.totalBets + 1  // ✅ increments on every new bet
+      }))
+    } catch (error) {
+      toast.error('Failed to refresh stats')
+    }
+  }, [])
 
   const loadRecentBets = async () => {
-    // Mock data - replace with actual API call
     setRecentBets([
       {
         id: 1,
@@ -116,7 +108,6 @@ const Dashboard = () => {
   }
 
   const loadPerformanceData = async () => {
-    // Mock data - replace with actual API call
     const data = [
       { date: 'Jan 1', profit: 45 },
       { date: 'Jan 2', profit: -12 },
@@ -130,7 +121,6 @@ const Dashboard = () => {
   }
 
   const loadBettingPatterns = async () => {
-    // Mock data - replace with actual API call
     const patterns = [
       { name: 'Match Winner', value: 45, color: '#3B82F6' },
       { name: 'Over/Under', value: 30, color: '#10B981' },
@@ -139,6 +129,35 @@ const Dashboard = () => {
     ]
     setBettingPatterns(patterns)
   }
+
+  const loadDashboardData = async () => {
+    setIsLoading(true)
+    try {
+      await Promise.all([
+        loadStats(),
+        loadRecentBets(),
+        loadPerformanceData(),
+        loadBettingPatterns()
+      ])
+    } catch (error) {
+      toast.error('Failed to load dashboard data')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadDashboardData()
+  }, [])
+
+  // ✅ FIX — listen for custom 'betPlaced' event fired after a bet is submitted
+  useEffect(() => {
+    const handleBetPlaced = () => {
+      refreshStats()
+    }
+    window.addEventListener('betPlaced', handleBetPlaced)
+    return () => window.removeEventListener('betPlaced', handleBetPlaced)
+  }, [refreshStats])
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -315,17 +334,17 @@ const Dashboard = () => {
                   <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                   <XAxis dataKey="date" stroke="#9CA3AF" />
                   <YAxis stroke="#9CA3AF" />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: '#1F2937', 
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#1F2937',
                       border: '1px solid #374151',
                       borderRadius: '8px'
                     }}
                   />
-                  <Line 
-                    type="monotone" 
-                    dataKey="profit" 
-                    stroke="#3B82F6" 
+                  <Line
+                    type="monotone"
+                    dataKey="profit"
+                    stroke="#3B82F6"
                     strokeWidth={3}
                     dot={{ fill: '#3B82F6', strokeWidth: 2, r: 4 }}
                   />
@@ -361,9 +380,9 @@ const Dashboard = () => {
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: '#1F2937', 
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#1F2937',
                       border: '1px solid #374151',
                       borderRadius: '8px'
                     }}
@@ -372,10 +391,10 @@ const Dashboard = () => {
               </ResponsiveContainer>
             </div>
             <div className="grid grid-cols-2 gap-2 mt-4">
-              {bettingPatterns.map((pattern, index) => (
+              {bettingPatterns.map((pattern) => (
                 <div key={pattern.name} className="flex items-center gap-2">
-                  <div 
-                    className="w-3 h-3 rounded-full" 
+                  <div
+                    className="w-3 h-3 rounded-full"
                     style={{ backgroundColor: pattern.color }}
                   ></div>
                   <span className="text-sm text-gray-300">{pattern.name}</span>
@@ -409,7 +428,7 @@ const Dashboard = () => {
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.3, delay: index * 0.1 }}
-                className={`p-6 border-b border-white/10 last:border-b-0 hover:bg-white/5 transition-colors`}
+                className="p-6 border-b border-white/10 last:border-b-0 hover:bg-white/5 transition-colors"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
@@ -442,4 +461,4 @@ const Dashboard = () => {
   )
 }
 
-export default Dashboard 
+export default Dashboard
